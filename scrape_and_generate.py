@@ -268,12 +268,15 @@ def build_sources(urls: Sequence[str]) -> List[SourceArticle]:
     return records
 
 
-def generate_article(sources: Sequence[SourceArticle]) -> Document:
+def generate_article(
+    sources: Sequence[SourceArticle],
+    extra_keywords: Sequence[str] | None = None,
+) -> Document:
     """Compose the consolidated article and return a Word document."""
 
     document = Document()
 
-    master_keywords = _collect_master_keywords(sources)
+    master_keywords = _collect_master_keywords(sources, extra_keywords)
 
     document.add_heading("Consolidated Insights", level=1)
     intro_paragraph = document.add_paragraph()
@@ -303,6 +306,11 @@ def generate_article(sources: Sequence[SourceArticle]) -> Document:
             )
         document.add_paragraph(f"Original article: {source.url}")
 
+    if extra_keywords:
+        keyword_note = document.add_paragraph()
+        keyword_note.add_run("Additional SEO focus areas: ").bold = True
+        keyword_note.add_run(", ".join(dict.fromkeys(extra_keywords)))
+
     document.add_heading("Synthesis", level=2)
     synthesis_paragraph = document.add_paragraph()
     synthesis_paragraph.add_run(
@@ -321,12 +329,21 @@ def generate_article(sources: Sequence[SourceArticle]) -> Document:
     return document
 
 
-def _collect_master_keywords(sources: Sequence[SourceArticle], limit: int = 20) -> List[str]:
+def _collect_master_keywords(
+    sources: Sequence[SourceArticle],
+    extra_keywords: Sequence[str] | None = None,
+    limit: int = 20,
+) -> List[str]:
     keyword_counter = Counter()
     for source in sources:
         keyword_counter.update(source.keywords)
     ordered_keywords = [keyword for keyword, _ in keyword_counter.most_common(limit)]
-    return ordered_keywords
+    if extra_keywords:
+        for keyword in extra_keywords:
+            if keyword not in ordered_keywords:
+                ordered_keywords.append(keyword)
+    max_items = limit + (len(extra_keywords) if extra_keywords else 0)
+    return ordered_keywords[:max_items]
 
 
 def save_document(document: Document, output_path: Path) -> None:
@@ -349,7 +366,30 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
         help="Logging verbosity",
     )
+    parser.add_argument(
+        "--extra-keyword",
+        action="append",
+        default=[],
+        help="Additional SEO keyword to weave into the generated article. Repeat the flag for multiple keywords.",
+    )
     return parser.parse_args(argv)
+
+
+def run_pipeline(
+    output_path: Path,
+    urls: Sequence[str],
+    extra_keywords: Sequence[str] | None = None,
+) -> Path:
+    """Execute the scraping and article-generation workflow."""
+
+    if not urls:
+        raise ValueError("At least one URL must be provided to build the article.")
+
+    sources = build_sources(urls)
+    document = generate_article(sources, extra_keywords)
+    save_document(document, output_path)
+    LOGGER.info("Article saved to %s", output_path)
+    return output_path
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -359,10 +399,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if not urls:
         raise SystemExit("No URLs were provided. Provide URLs as arguments or via --urls-file.")
 
-    sources = build_sources(urls)
-    document = generate_article(sources)
-    save_document(document, args.output)
-    LOGGER.info("Article saved to %s", args.output)
+    run_pipeline(args.output, urls, args.extra_keyword)
 
 
 if __name__ == "__main__":

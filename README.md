@@ -44,8 +44,37 @@ python scrape_and_generate.py output.docx --urls-file urls.txt
 Additional options:
 
 - `--log-level`: control verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`).
+- `--extra-keyword`: supply extra SEO keywords. Repeat the flag to provide multiple
+  keywords (for example `--extra-keyword "marketing" --extra-keyword "automation"`).
 
 The script will save the generated Word document to the path you specify.
+
+## Visual Basic interface
+
+If you prefer a desktop UI, a Windows Forms client written in Visual Basic is
+included under `vb_interface/`. The app gathers URLs and optional extra
+keywords, prompts you to choose where to save the Word document, and then calls
+the Python script behind the scenes.
+
+### Build
+
+```
+dotnet build vb_interface/WebScraperInterface.vbproj
+```
+
+The compiled executable will be placed in `vb_interface/bin/Debug/net6.0-windows/`.
+Copy it next to `scrape_and_generate.py` (or ensure the script is discoverable
+from the executable's directory) before launching.
+
+### Run
+
+1. Start `WebScraperInterface.exe`.
+2. Paste one URL per line into the **Source URLs** field.
+3. Optionally, provide extra SEO keywords separated by commas or new lines.
+4. Click **Generate Article** and choose a location for the `.docx` output when
+   prompted.
+5. Wait for the status indicator to read **Completed**, then open the generated
+   Word document from the selected location.
 
 ## Notes
 
